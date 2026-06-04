@@ -1,62 +1,46 @@
 # Battery Monitor
 
-battery monitor command for Windows
+A Windows batch script that displays a live battery status dashboard and logs data to a CSV file.
 
+## Features
 
+- Real-time battery metrics refreshed every second in a styled 50×30 console window
+- ASCII art title header for a clean, readable display
+- Data logged to CSV every 5 seconds for historical tracking
 
+## Metrics Displayed
 
+| Field | Description |
+|---|---|
+| Voltage (V) | Current battery voltage |
+| ChargeRate (W) | Power draw while charging |
+| DischargeRate (A) | Current draw while on battery |
+| Charging | Whether the battery is actively charging |
+| Discharging | Whether the battery is actively discharging |
+| PowerOnline | Whether AC power is connected |
+| RemainingCapacity | Remaining battery capacity |
 
+## Usage
 
+Double-click `battery-monitor.bat` or run it from a terminal:
 
+```
+battery-monitor.bat
+```
 
+Press `Ctrl+C` to stop.
 
+## Log File
 
+Battery data is appended to a CSV every 5 seconds:
 
-===============================================================================
+```
+%USERPROFILE%\OneDrive\Documents\BatteryMonitor\battery_status_dump.csv
+```
 
+The directory is created automatically on first run. Each row includes a timestamp alongside all battery metrics, making the log suitable for charting or analysis in Excel or any CSV-compatible tool.
 
+## Requirements
 
-MIT License
-
-
-
-Copyright (c) \[year] \[fullname]
-
-
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-
-of this software and associated documentation files (the "Software"), to deal
-
-in the Software without restriction, including without limitation the rights
-
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-
-copies of the Software, and to permit persons to whom the Software is
-
-furnished to do so, subject to the following conditions:
-
-
-
-The above copyright notice and this permission notice shall be included in all
-
-copies or substantial portions of the Software.
-
-
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-
-SOFTWARE.
-
-
-
+- Windows (uses WMI via PowerShell)
+- A laptop or device with a battery recognized by Windows

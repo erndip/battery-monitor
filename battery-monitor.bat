@@ -1,11 +1,11 @@
 @echo off
-title Styled Battery Monitor & Data Logger
+title Battery Monitor
 
 :: Set window size to the new precise dimensions
 mode con: cols=50 lines=30
 
-:: Create the directory for the log file if it doesn't exist
-if not exist "C:\Users\ernie\OneDrive\Documents\BatteryMonitor\" mkdir "C:\Users\ernie\OneDrive\Documents\BatteryMonitor\"
+:: Create the directory for the log file if it doesn't exist, using a dynamic path
+if not exist "%USERPROFILE%\OneDrive\Documents\BatteryMonitor\" mkdir "%USERPROFILE%\OneDrive\Documents\BatteryMonitor\"
 
 :: Initialize a counter for the one-minute data dump
 set /a "counter=0"
@@ -25,16 +25,16 @@ powershell "Clear-Host; Write-Host '  BBBBB   AAA  TTTTT TTTTT EEEEE RRRR  YY  Y
 set /a "counter+=1"
 
 :: Check if 60 seconds have passed. GEQ (Greater or Equal) is used for safety.
-if %counter% GEQ 60 (
+if %counter% GEQ 5 (
     :: Reset the counter
     set /a "counter=0"
     
     :: Silently run a second PowerShell command to append the data to a CSV file.
     :: -NoTypeInformation prevents PowerShell from adding a header on each append.
-    powershell -Command "Get-WmiObject -Class BatteryStatus -Namespace root\wmi | Select-Object @{Name='Timestamp'; Expression={(Get-Date).ToString('yyyy-MM-dd HH:mm:ss')}}, @{Name='Voltage(V)'; Expression={$_.Voltage / 1000}}, @{Name='ChargeRate(W)'; Expression={$_.ChargeRate / 1000}}, @{Name='DischargeRate(A)'; Expression={$_.DischargeRate / 1000}}, Charging, Discharging, PowerOnline, RemainingCapacity | Export-Csv -Path 'C:\Users\ernie\OneDrive\Documents\BatteryMonitor\battery_status_dump.csv' -Append -NoTypeInformation"
+    powershell -Command "Get-WmiObject -Class BatteryStatus -Namespace root\wmi | Select-Object @{Name='Timestamp'; Expression={(Get-Date).ToString('yyyy-MM-dd HH:mm:ss')}}, @{Name='Voltage(V)'; Expression={$_.Voltage / 1000}}, @{Name='ChargeRate(W)'; Expression={$_.ChargeRate / 1000}}, @{Name='DischargeRate(A)'; Expression={$_.DischargeRate / 1000}}, Charging, Discharging, PowerOnline, RemainingCapacity | Export-Csv -Path '%USERPROFILE%\OneDrive\Documents\BatteryMonitor\battery_status_dump.csv' -Append -NoTypeInformation"
 
     :: Add a confirmation message to the screen. This will be visible for 1 second.
-    echo Data dumped at %TIME% to C:\Users\ernie\OneDrive\Documents\BatteryMonitor\battery_status_dump.csv
+    echo Data dumped at %TIME% to %USERPROFILE%\OneDrive\Documents\BatteryMonitor\battery_status_dump.csv
 )
 
 :: Waits for 1 second before the next update.
@@ -42,5 +42,4 @@ timeout /t 1 /nobreak > nul
 
 :: Jumps back to the beginning of the loop.
 goto loop
-
 
