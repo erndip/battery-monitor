@@ -1,0 +1,41 @@
+<ui:FluentWindow x:Class="BatteryMonitor.UI.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Battery Monitor"
+                 Width="980" Height="760" MinWidth="560" MinHeight="420"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round"
+                 Icon="pack://application:,,,/Assets/app.ico">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Title="Battery Monitor" CloseWindowByDoubleClickOnIcon="True">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Navigation rail, Task Manager style -->
+            <StackPanel Margin="6,4,0,6" Width="48">
+                <ui:Button x:Name="MonitorNav" Click="OnMonitorNav" ToolTip="Performance" AutomationProperties.Name="Performance" Width="40" Height="36" Padding="0" Margin="0,0,0,4"
+                           Icon="{ui:SymbolIcon Battery1024}" Appearance="Secondary" />
+                <ui:Button x:Name="SettingsNav" Click="OnSettingsNav" ToolTip="Settings" AutomationProperties.Name="Settings" Width="40" Height="36" Padding="0"
+                           Icon="{ui:SymbolIcon Settings24}" Appearance="Transparent" />
+            </StackPanel>
+
+            <ContentControl x:Name="Page" Grid.Column="1" Margin="6,0,0,0" Focusable="False" />
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

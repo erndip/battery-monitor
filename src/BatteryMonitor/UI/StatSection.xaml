@@ -1,0 +1,32 @@
+<UserControl x:Class="BatteryMonitor.UI.StatSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             Margin="0,0,0,6">
+    <ui:CardExpander x:Name="Expander" Expanded="OnExpanded" Collapsed="OnCollapsed" Padding="16,10">
+        <ui:CardExpander.Header>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="140" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Canvas x:Name="SparkCanvas" Grid.Column="1" Width="96" Height="26" Margin="12,0" VerticalAlignment="Center" ClipToBounds="True">
+                    <Polyline x:Name="Spark" StrokeThickness="1.5" StrokeLineJoin="Round" />
+                </Canvas>
+                <TextBlock x:Name="ValueText" Grid.Column="2" Style="{StaticResource TileValue}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+            </Grid>
+        </ui:CardExpander.Header>
+        <Grid x:Name="ChartHost" Height="240">
+            <TextBlock x:Name="HoverText" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="56,4,0,0"
+                       Panel.ZIndex="1" IsHitTestVisible="False" Style="{StaticResource CaptionText}" />
+            <TextBlock x:Name="EmptyText" Text="No data in this range yet" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Panel.ZIndex="1" IsHitTestVisible="False" Visibility="Collapsed" Style="{StaticResource CaptionText}" />
+        </Grid>
+    </ui:CardExpander>
+</UserControl>

@@ -1,0 +1,129 @@
+<UserControl x:Class="BatteryMonitor.UI.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,14,0,6" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="0,3,24,3" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,16,16">
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" Margin="2,4,0,0" />
+
+            <TextBlock Text="Data collection" Style="{StaticResource SectionTitle}" />
+            <ui:CardControl Header="Poll rate" Margin="0,0,0,4" Icon="{ui:SymbolIcon Timer24}">
+                <ui:CardControl.Content>
+                    <ComboBox x:Name="PollBox" MinWidth="160" SelectionChanged="OnPollChanged" />
+                </ui:CardControl.Content>
+            </ui:CardControl>
+            <ui:CardControl Header="History to keep" Margin="0,0,0,4" Icon="{ui:SymbolIcon History24}">
+                <ui:CardControl.Content>
+                    <ComboBox x:Name="RetentionBox" MinWidth="160" SelectionChanged="OnRetentionChanged" />
+                </ui:CardControl.Content>
+            </ui:CardControl>
+
+            <TextBlock Text="Storage and memory calculator" Style="{StaticResource SectionTitle}" />
+            <ui:Card Padding="20,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Records kept" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CalcRecords" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="1" Text="Projected file size" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CalcDisk" Style="{StaticResource Value}" FontWeight="SemiBold" />
+
+                    <TextBlock Grid.Row="2" Text="Current file size" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="CalcCurrentDisk" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="3" Text="Disk writes" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="CalcWrites" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="4" Text="Unsaved buffer in RAM" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" x:Name="CalcBuffer" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="5" Text="Estimated RAM, tray only" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" x:Name="CalcRamTray" Style="{StaticResource Value}" FontWeight="SemiBold" />
+
+                    <TextBlock Grid.Row="6" Text="Estimated RAM, window open" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" x:Name="CalcRamWindow" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="7" Text="Estimated RAM, tray after window closed" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="7" Grid.Column="1" x:Name="CalcRamAfter" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="8" Text="Actual RAM now / average" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="8" Grid.Column="1" x:Name="CalcRamActual" Style="{StaticResource Value}" />
+
+                    <TextBlock Grid.Row="9" Grid.ColumnSpan="2" Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource CaptionText}"
+                               Text="Charts load at most a few thousand points per range, so RAM barely depends on how much history you keep. After the window has been opened once, Windows keeps some graphics memory reserved until the app restarts. File size is estimated from the bytes per record measured in your own database once it has enough rows." />
+                </Grid>
+            </ui:Card>
+
+            <TextBlock Text="Startup" Style="{StaticResource SectionTitle}" />
+            <ui:CardControl Header="Launch when I sign in to Windows" Margin="0,0,0,4" Icon="{ui:SymbolIcon Power24}">
+                <ui:ToggleSwitch x:Name="StartupSwitch" Click="OnStartupToggled" />
+            </ui:CardControl>
+            <ui:CardControl Header="Start in the system tray" Margin="0,0,0,4" Icon="{ui:SymbolIcon PanelBottom20}">
+                <ui:CardControl.Content>
+                    <ui:ToggleSwitch x:Name="MinimizedSwitch" Click="OnMinimizedToggled" />
+                </ui:CardControl.Content>
+            </ui:CardControl>
+
+            <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+            <ui:CardControl Header="Theme" Icon="{ui:SymbolIcon DarkTheme24}">
+                <ComboBox x:Name="ThemeBox" MinWidth="160" SelectionChanged="OnThemeChanged">
+                    <ComboBoxItem Content="Use Windows setting" Tag="System" />
+                    <ComboBoxItem Content="Light" Tag="Light" />
+                    <ComboBoxItem Content="Dark" Tag="Dark" />
+                </ComboBox>
+            </ui:CardControl>
+
+            <TextBlock Text="Data and about" Style="{StaticResource SectionTitle}" />
+            <ui:Card Padding="20,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="Data folder" Style="{StaticResource Label}" />
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
+                        <TextBlock x:Name="DataFolderText" Style="{StaticResource Value}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="440" />
+                        <ui:Button Content="Open" Margin="12,0,0,0" Padding="10,3" Click="OnOpenFolder" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="Version" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="VersionText" Style="{StaticResource Value}" />
+                    <TextBlock Grid.Row="2" Text="Data source" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="SourceText" Style="{StaticResource Value}" />
+                    <TextBlock Grid.Row="3" Text="Battery" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" x:Name="BatteryText" Style="{StaticResource Value}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Text="Design capacity" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" x:Name="DesignText" Style="{StaticResource Value}" />
+                    <TextBlock Grid.Row="5" Text="Oldest record" Style="{StaticResource Label}" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" x:Name="OldestText" Style="{StaticResource Value}" />
+                </Grid>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
