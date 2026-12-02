@@ -20,8 +20,8 @@ To check your download wasn't corrupted, compare its hash with `SHA256SUMS.txt` 
 
 ## Features
 
-- **Background logging from the tray.** Reads the battery driver directly (no PowerShell or WMI process per poll) at a rate you choose, from every second to every 10 minutes.
 - **Live summary.** Charge, power draw, time remaining or time to full, capacity, voltage, health and cycle count.
+- **Background logging from the tray.** Reads the battery driver directly (no PowerShell or WMI process per poll) at a rate you choose, from every second to every 10 minutes.
 - **One expandable chart per statistic.** Charge, power, power source, time remaining, remaining capacity, voltage, battery health, and temperature (when your laptop reports it). Drag to pan, scroll to zoom, hover for exact values, double-click to return to live. Sleep and shutdown show as gaps.
 - **Configurable history.** Keep anywhere from 1 hour to 31 days (default 1 day). Older records are cleaned up automatically, so the file never grows past what you asked for.
 - **Storage and memory calculator.** Shows the projected database size and RAM use for your settings, next to the actual figures.
