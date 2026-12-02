@@ -16,13 +16,7 @@ namespace BatteryMonitor;
 /// </summary>
 public partial class App : Application
 {
-    private const string MutexName = @"Local\BatteryMonitor.v2";
-    private const string ShowEventName = @"Local\BatteryMonitor.v2.Show";
-    private const string ExitEventName = @"Local\BatteryMonitor.v2.Exit";
-
-    private Mutex? _mutex;
-    private EventWaitHandle? _showEvent, _exitEvent;
-    private RegisteredWaitHandle? _showWait, _exitWait;
+    private SingleInstance? _instance;
     private TaskbarIcon? _tray;
     private System.Windows.Controls.MenuItem? _pauseItem;
     private MainWindow? _window;
@@ -55,14 +49,16 @@ public partial class App : Application
             return;
         }
 
-        _mutex = new Mutex(true, MutexName, out bool first);
-        if (!first)
+        _instance = new SingleInstance();
+        if (!_instance.IsFirst)
         {
             // Already running: ask that instance to show its window (or exit, for the installer).
-            var name = args.Contains("--exit") ? ExitEventName : ShowEventName;
-            if (EventWaitHandle.TryOpenExisting(name, out var handle)) handle.Set();
-            _mutex.Dispose();
-            _mutex = null;
+            if (!_instance.IsBlocked) SingleInstance.Signal(exit: args.Contains("--exit"));
+            else if (!args.Contains("--exit"))
+                System.Windows.MessageBox.Show("Battery Monitor can't start because another account in this session is holding its lock.",
+                    "Battery Monitor", System.Windows.MessageBoxButton.OK, MessageBoxImage.Warning);
+            _instance.Dispose();
+            _instance = null;
             Shutdown();
             return;
         }
@@ -83,8 +79,11 @@ public partial class App : Application
         // resident for the life of this long-running process after the window closes.
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         ApplyTheme();
+        if (ScrollBehavior.Speeds.TryGetValue(Settings.ScrollSpeed, out var pixels)) ScrollBehavior.PixelsPerNotch = pixels;
         CreateTray();
-        ListenForSignals();
+        _instance.Listen(
+            onShow: () => Dispatcher.BeginInvoke(new Action(ShowMainWindow)),
+            onExit: () => Dispatcher.BeginInvoke(new Action(ExitApp)));
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SessionEnding += (_, _) => Collector.Flush();
         Log.Info($"Started v{typeof(App).Assembly.GetName().Version} poll={Settings.PollSeconds}s retention={Settings.RetentionHours}h");
@@ -109,16 +108,6 @@ public partial class App : Application
         long rows = Seeder.Seed(store, TimeSpan.FromDays(days), TimeSpan.FromSeconds(interval));
         store.Compact();
         Log.Info($"Seeded {rows} rows ({days} days @ {interval}s); file {store.FileSizeBytes()} bytes");
-    }
-
-    private void ListenForSignals()
-    {
-        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
-        _showWait = ThreadPool.RegisterWaitForSingleObject(_showEvent,
-            (_, _) => Dispatcher.BeginInvoke(new Action(ShowMainWindow)), null, Timeout.Infinite, executeOnlyOnce: false);
-        _exitWait = ThreadPool.RegisterWaitForSingleObject(_exitEvent,
-            (_, _) => Dispatcher.BeginInvoke(new Action(ExitApp)), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
@@ -241,14 +230,12 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        _showWait?.Unregister(null);
-        _exitWait?.Unregister(null);
         _tray?.Dispose();
         Retention?.Dispose();
         Collector?.Dispose();
         if (Store is not null) Log.Info("Exited");
-        _mutex?.ReleaseMutex();
-        _mutex?.Dispose();
+        // Released last, so a new copy can't start until our data is flushed.
+        _instance?.Dispose();
         base.OnExit(e);
     }
 }

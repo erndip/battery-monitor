@@ -69,11 +69,64 @@ public class EstimatorTests
     }
 
     [Fact]
+    public void Settings_clamp_repairs_nulls_and_unknown_names()
+    {
+        var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            """{"Theme":null,"ScrollSpeed":"Ludicrous","ExpandedSections":null}""")!;
+        s.Clamp();
+        Assert.Equal("System", s.Theme);
+        Assert.Equal("Normal", s.ScrollSpeed);
+        Assert.Empty(s.ExpandedSections);
+
+        s.ExpandedSections = ["charge", null!, "charge"];
+        s.Clamp();
+        Assert.Equal(["charge"], s.ExpandedSections);
+    }
+
+    [Fact]
+    public void Settings_load_survives_corrupt_file()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"ScrollSpeed":null,"ExpandedSections":null,"PollSeconds":-5}""");
+            var s = AppSettings.Load(path);
+            Assert.Equal("Normal", s.ScrollSpeed);
+            Assert.Equal(1, s.PollSeconds);
+
+            File.WriteAllText(path, "not json {");
+            Assert.Equal(60, AppSettings.Load(path).PollSeconds);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(15_178u, 15_178)]
+    [InlineData(0xFFFFFFFFu, null)]   // WMI "unknown"
+    [InlineData(0x80000000u, null)]
+    [InlineData(-42, -42)]
+    [InlineData(123L, 123)]
+    [InlineData(5_000_000_000L, null)]
+    [InlineData("701", 701)]
+    [InlineData("n/a", null)]
+    public void Wmi_values_convert_without_throwing(object? raw, int? expected)
+    {
+        Assert.Equal(expected, WmiBatteryReader.ToInt(raw));
+    }
+
+    [Fact]
     public void Live_battery_read_is_sane_when_a_battery_exists()
     {
+        using var wmi = new WmiBatteryReader();
+        if (wmi.Read() is null) return; // desktop / CI without a battery
+
         using var reader = new IoctlBatteryReader();
         var reading = reader.Read();
-        if (reading is null) return; // desktop / CI without a battery
+        Assert.NotNull(reading); // Windows sees a battery, so device enumeration must find it
 
         var (s, info) = reading;
         Assert.InRange(s.ChargePercent, 0, 100);

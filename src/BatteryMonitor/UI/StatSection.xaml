@@ -15,6 +15,7 @@
                     <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" />
                     <TextBlock x:Name="DescriptionText" Style="{StaticResource CaptionText}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                <!-- Collapsed-only summary; the side panel replaces it when expanded. -->
                 <Canvas x:Name="SparkCanvas" Grid.Column="1" Width="96" Height="26" Margin="12,0" VerticalAlignment="Center" ClipToBounds="True">
                     <Polyline x:Name="Spark" StrokeThickness="1.5" StrokeLineJoin="Round" />
                 </Canvas>
@@ -22,11 +23,38 @@
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
             </Grid>
         </ui:CardExpander.Header>
-        <Grid x:Name="ChartHost" Height="240">
-            <TextBlock x:Name="HoverText" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="56,4,0,0"
-                       Panel.ZIndex="1" IsHitTestVisible="False" Style="{StaticResource CaptionText}" />
-            <TextBlock x:Name="EmptyText" Text="No data in this range yet" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Panel.ZIndex="1" IsHitTestVisible="False" Visibility="Collapsed" Style="{StaticResource CaptionText}" />
+        <Grid Height="240">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="*" MinWidth="170" />
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="ChartHost">
+                <Grid.RowDefinitions>
+                    <!-- Fixed-height strip above the plot for the hover readout, so it never covers data. -->
+                    <RowDefinition Height="18" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="HoverText" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                           IsHitTestVisible="False" Style="{StaticResource CaptionText}" />
+                <TextBlock x:Name="EmptyText" Grid.Row="1" Text="No data in this range yet" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Panel.ZIndex="1" IsHitTestVisible="False" Visibility="Collapsed" Style="{StaticResource CaptionText}" />
+            </Grid>
+
+            <!-- Live panel: also a safe place to scroll the page with the mouse. -->
+            <Border Grid.Column="1" Margin="16,8,0,8" Padding="20,0,0,0" BorderThickness="1,0,0,0"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Now" Style="{StaticResource CaptionText}" />
+                        <TextBlock x:Name="NowText" Text="—" FontSize="34" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="AverageLabel" Text="Average, last hour" Margin="0,14,0,0" Style="{StaticResource CaptionText}" />
+                        <TextBlock x:Name="AverageText" Text="—" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock VerticalAlignment="Bottom" TextWrapping="Wrap" Style="{StaticResource CaptionText}" FontSize="11"
+                               Text="Ctrl + scroll to zoom · drag to pan · double-click for live" />
+                </Grid>
+            </Border>
         </Grid>
     </ui:CardExpander>
 </UserControl>

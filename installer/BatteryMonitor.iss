@@ -2,7 +2,7 @@
 ; AppVersion, PublishDir and Arch; the defaults below allow compiling by hand.
 
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.0.1"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish\win-x64"

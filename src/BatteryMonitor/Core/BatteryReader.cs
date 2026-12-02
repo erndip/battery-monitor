@@ -117,7 +117,23 @@ public sealed class WmiBatteryReader : IBatteryReader
         }
     }
 
-    private static int? ToInt(object? value) => value is null ? null : Convert.ToInt32(value);
+    /// <summary>
+    /// WMI battery properties are mostly uint32, where 0xFFFFFFFF means "unknown".
+    /// Unknown or out-of-range values become null; this never throws, so one odd field
+    /// can't discard the whole reading.
+    /// </summary>
+    internal static int? ToInt(object? value) => value switch
+    {
+        null => null,
+        int i => i,
+        uint u => u <= int.MaxValue ? (int)u : null,
+        long l => l is >= int.MinValue and <= int.MaxValue ? (int)l : null,
+        ulong ul => ul <= int.MaxValue ? (int)ul : null,
+        IConvertible c => long.TryParse(c.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            System.Globalization.CultureInfo.InvariantCulture, out long parsed)
+            && parsed is >= int.MinValue and <= int.MaxValue ? (int)parsed : null,
+        _ => null,
+    };
 
     public void Dispose() { }
 }

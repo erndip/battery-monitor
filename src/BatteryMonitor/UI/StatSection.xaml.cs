@@ -54,16 +54,22 @@ public partial class StatSection : UserControl
             await RefetchVisibleAsync();
         };
         Expander.IsExpanded = expanded;
+        UpdateHeaderVisibility();
     }
 
     public bool IsExpanded => Expander.IsExpanded;
 
-    /// <summary>Called by the monitor view with the shared history whenever it changes.</summary>
-    public void Update(IReadOnlyList<Sample> data, BatteryInfo? info, long gapMs, DateTime from, DateTime to, bool resetView)
+    /// <summary>
+    /// Called by the monitor view whenever history changes. <paramref name="data"/> is the
+    /// (possibly downsampled) chart range; <paramref name="recent"/> is the raw last hour.
+    /// </summary>
+    public void Update(IReadOnlyList<Sample> data, IReadOnlyList<Sample> recent, BatteryInfo? info,
+        long gapMs, DateTime from, DateTime to, bool resetView)
     {
         _info = info;
         if (resetView) _follow = true;
         UpdateHeader(data, info);
+        UpdateSidePanel(recent.Count > 0 ? recent : data, info);
         if (!_follow) return; // keep whatever the user zoomed into
         _data = data;
         _gapMs = gapMs;
@@ -79,7 +85,7 @@ public partial class StatSection : UserControl
 
         if (Definition.Key == "health" && info is not null)
             DescriptionText.Text = $"Full charge {info.FullMwh / 1000.0:0.0} Wh of {info.DesignMwh / 1000.0:0.0} Wh design"
-                + (info.CycleCount is { } c ? $" Â· {c} cycles" : "");
+                + (info.CycleCount is { } c ? $" · {c} cycles" : "");
 
         // Sparkline: at most ~60 points spread over the loaded range.
         var points = new PointCollection();
@@ -98,20 +104,50 @@ public partial class StatSection : UserControl
         Spark.Points = points;
     }
 
+    /// <summary>Right-hand panel shown when expanded: current value and last-hour summary.</summary>
+    private void UpdateSidePanel(IReadOnlyList<Sample> recent, BatteryInfo? info)
+    {
+        NowText.Text = Definition.FormatValue(recent.Count > 0 ? Definition.Value(recent[^1], info) : null);
+
+        var values = new List<double>(recent.Count);
+        foreach (var s in recent)
+            if (Definition.Value(s, info) is { } v && !double.IsNaN(v)) values.Add(v);
+
+        if (Definition.LevelLabels is { } labels)
+        {
+            // Averaging "on battery / plugged in / charging" is meaningless; show the split instead.
+            AverageLabel.Text = "Last hour";
+            AverageText.Text = values.Count == 0 ? "—" : string.Join("\n",
+                Enumerable.Range(0, labels.Length)
+                    .Select(level => (Label: labels[level], Share: values.Count(v => (int)Math.Round(v) == level) / (double)values.Count))
+                    .Where(x => x.Share > 0)
+                    .Select(x => $"{x.Label} {x.Share:P0}"));
+            AverageText.FontSize = 15;
+        }
+        else
+        {
+            AverageLabel.Text = "Average, last hour";
+            AverageText.Text = values.Count == 0 ? "—" : Definition.FormatValue(values.Average());
+        }
+    }
+
     private void EnsurePlot()
     {
         if (_plot is not null) return;
         _plot = new WpfPlot();
         _plot.UserInputProcessor.DoubleLeftClickBenchmark(false);
+        // Wheel zoom is Ctrl-only and handled below; plain wheel scrolls the page (see ScrollBehavior).
+        _plot.UserInputProcessor.RemoveAll<ScottPlot.Interactivity.UserActionResponses.MouseWheelZoom>();
         _plot.MouseMove += OnPlotMouseMove;
         _plot.MouseLeave += (_, _) => HideHover();
         _plot.PreviewMouseDown += (_, e) => { if (e.ClickCount == 1) StopFollowing(); };
-        _plot.PreviewMouseWheel += (_, _) => StopFollowing();
+        _plot.PreviewMouseWheel += OnPlotMouseWheel;
         _plot.MouseDoubleClick += (_, _) => ResumeFollowing();
         _plot.Plot.RenderManager.AxisLimitsChanged += (_, _) =>
         {
             if (!_rendering && !_follow) Dispatcher.BeginInvoke(() => { _zoomDebounce.Stop(); _zoomDebounce.Start(); });
         };
+        Grid.SetRow(_plot, 1);
         ChartHost.Children.Insert(0, _plot);
         ApplicationThemeManager.Changed += OnThemeChanged;
         Unloaded += (_, _) => ApplicationThemeManager.Changed -= OnThemeChanged;
@@ -220,7 +256,9 @@ public partial class StatSection : UserControl
         plot.Axes.Color(text);
         plot.Axes.FrameColor(dark ? Color.FromHex("#3A3A3A") : Color.FromHex("#D0D0D0"));
         plot.Grid.MajorLineColor = dark ? Color.FromHex("#FFFFFF14") : Color.FromHex("#0000001A");
-        plot.Axes.DateTimeTicksBottom();
+        // X values are OLE dates on the regular numeric axis; this generator turns them
+        // into time labels (ScottPlot's DateTimeXAxis only accepts its own generators).
+        plot.Axes.Bottom.TickGenerator = new CompactDateTicks();
         plot.Axes.Bottom.TickLabelStyle.FontSize = 11;
         plot.Axes.Left.TickLabelStyle.FontSize = 11;
         if (Definition.LevelLabels is { } labels)
@@ -238,7 +276,36 @@ public partial class StatSection : UserControl
         _hoverLine.IsVisible = true;
         _hoverMarker.Location = new Coordinates(_xs[i], _ys[i]);
         _hoverMarker.IsVisible = true;
-        HoverText.Text = $"{DateTime.FromOADate(_xs[i]):ddd HH:mm:ss}   {Definition.FormatValue(_ys[i])}";
+        HoverText.Text = $"{DateTime.FromOADate(_xs[i]):ddd MMM d, h:mm:ss tt}   {Definition.FormatValue(_ys[i])}";
+        PositionHoverText(_xs[i]);
+        _plot.Refresh();
+    }
+
+    /// <summary>Centres the readout over the hovered point (clamped to the data area),
+    /// or puts it at the data area's left edge when <paramref name="x"/> is null.</summary>
+    private void PositionHoverText(double? x)
+    {
+        if (_plot is null) return;
+        HoverText.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double width = HoverText.DesiredSize.Width - HoverText.Margin.Left; // DesiredSize includes the margin
+        // ScottPlot works in physical pixels; WPF layout is in DIPs.
+        double scale = VisualTreeHelper.GetDpi(_plot).DpiScaleX;
+        var dataRect = _plot.Plot.RenderManager.LastRender.DataRect;
+        double left = dataRect.Left / scale, right = dataRect.Right / scale;
+        double center = x is { } px ? _plot.Plot.GetPixel(new Coordinates(px, 0)).X / scale : left + width / 2;
+        HoverText.Margin = new Thickness(Math.Clamp(center - width / 2, left, Math.Max(left, right - width)), 0, 0, 0);    }
+
+    /// <summary>Ctrl + wheel zooms the time axis around the cursor; Y refits to what's visible.</summary>
+    private void OnPlotMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (_plot is null || !Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+
+        var cursor = _plot.Plot.GetCoordinates(_plot.GetPlotPixelPosition(e));
+        var limits = _plot.Plot.Axes.GetLimits();
+        double factor = Math.Pow(e.Delta > 0 ? 0.8 : 1.25, Math.Abs(e.Delta) / 120.0);
+        StopFollowing();
+        SetLimits(cursor.X - (cursor.X - limits.Left) * factor, cursor.X + (limits.Right - cursor.X) * factor);
         _plot.Refresh();
     }
 
@@ -263,21 +330,28 @@ public partial class StatSection : UserControl
         if (_hoverLine is null || _hoverMarker is null || !_hoverLine.IsVisible) return;
         _hoverLine.IsVisible = false;
         _hoverMarker.IsVisible = false;
-        HoverText.Text = "";
+        ShowIdleText();
         _plot?.Refresh();
+    }
+
+    /// <summary>What the readout strip shows when not hovering.</summary>
+    private void ShowIdleText()
+    {
+        HoverText.Text = _follow ? "" : "Paused · double-click to return to live";
+        PositionHoverText(null);
     }
 
     private void StopFollowing()
     {
         if (!_follow) return;
         _follow = false;
-        HoverText.Text = "Paused Â· double-click to return to live";
+        ShowIdleText();
     }
 
     private void ResumeFollowing()
     {
         _follow = true;
-        HoverText.Text = "";
+        ShowIdleText();
         ExpandedChanged?.Invoke(this, true); // asks the monitor view to push current data
     }
 
@@ -304,7 +378,16 @@ public partial class StatSection : UserControl
 
     private void OnExpanded(object sender, RoutedEventArgs e)
     {
+        UpdateHeaderVisibility();
         ExpandedChanged?.Invoke(this, true);
+    }
+
+    /// <summary>Sparkline and value in the header are for the collapsed state only.</summary>
+    private void UpdateHeaderVisibility()
+    {
+        var visibility = IsExpanded ? Visibility.Collapsed : Visibility.Visible;
+        SparkCanvas.Visibility = visibility;
+        ValueText.Visibility = visibility;
     }
 
     private void OnCollapsed(object sender, RoutedEventArgs e)
@@ -319,6 +402,7 @@ public partial class StatSection : UserControl
             _hoverMarker = null;
         }
         _follow = true;
+        UpdateHeaderVisibility();
         ExpandedChanged?.Invoke(this, false);
     }
 }

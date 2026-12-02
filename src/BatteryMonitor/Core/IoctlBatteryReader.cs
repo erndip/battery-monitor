@@ -92,15 +92,25 @@ public sealed class IoctlBatteryReader : IBatteryReader
                 var did = new SP_DEVICE_INTERFACE_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>() };
                 if (!SetupDiEnumDeviceInterfaces(devInfo, IntPtr.Zero, ref guid, index, ref did)) break;
 
-                SetupDiGetDeviceInterfaceDetail(devInfo, ref did, IntPtr.Zero, 0, out uint size, IntPtr.Zero);
+                // The sizing call is expected to fail with ERROR_INSUFFICIENT_BUFFER. Anything else,
+                // or a size that can't hold the 4-byte header plus a path, means the size is not
+                // trustworthy and writing the header below would overrun the allocation.
+                if (SetupDiGetDeviceInterfaceDetail(devInfo, ref did, IntPtr.Zero, 0, out uint size, IntPtr.Zero)
+                    || Marshal.GetLastWin32Error() != ERROR_INSUFFICIENT_BUFFER
+                    || size < DetailHeaderBytes + 2 || size > MaxDetailBytes)
+                    continue;
+
                 IntPtr detail = Marshal.AllocHGlobal((int)size);
                 try
                 {
                     // cbSize of SP_DEVICE_INTERFACE_DETAIL_DATA_W: 8 on 64-bit, 6 on 32-bit.
                     Marshal.WriteInt32(detail, IntPtr.Size == 8 ? 8 : 6);
                     if (!SetupDiGetDeviceInterfaceDetail(devInfo, ref did, detail, size, out _, IntPtr.Zero)) continue;
-                    string path = Marshal.PtrToStringUni(detail + 4)!;
-                    if (Battery.TryOpen(path) is { } battery) result.Add(battery);
+                    // Read at most what was allocated rather than trusting a terminating null.
+                    string path = Marshal.PtrToStringUni(detail + DetailHeaderBytes, (int)(size - DetailHeaderBytes) / 2);
+                    int nul = path.IndexOf('\0');
+                    if (nul >= 0) path = path[..nul];
+                    if (path.Length > 0 && Battery.TryOpen(path) is { } battery) result.Add(battery);
                 }
                 finally
                 {
@@ -199,6 +209,9 @@ public sealed class IoctlBatteryReader : IBatteryReader
     private static readonly Guid GUID_DEVCLASS_BATTERY = new("72631e54-78a4-11d0-bcf7-00aa00b7b32a");
     private static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);
     private const uint DIGCF_PRESENT = 0x2, DIGCF_DEVICEINTERFACE = 0x10;
+    private const int ERROR_INSUFFICIENT_BUFFER = 122;
+    private const int DetailHeaderBytes = 4;       // SP_DEVICE_INTERFACE_DETAIL_DATA_W.cbSize
+    private const uint MaxDetailBytes = 64 * 1024; // device paths are far shorter; reject nonsense
     private const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000;
     private const uint FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, OPEN_EXISTING = 3, FILE_ATTRIBUTE_NORMAL = 0x80;
     private const uint IOCTL_BATTERY_QUERY_TAG = 0x294040;

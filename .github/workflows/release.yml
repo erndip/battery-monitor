@@ -1,0 +1,57 @@
+name: Release
+
+# Pushing a version tag builds the installer and publishes it as a GitHub Release:
+#   git tag v2.0.1 && git push origin v2.0.1
+# The tag must match <Version> in src/BatteryMonitor/BatteryMonitor.csproj.
+# Tags with a hyphen (v2.1.0-beta.1) are published as pre-releases, which the
+# "latest" download link skips.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the release and upload files; nothing else
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Inno Setup if the runner image lacks it
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 is not available' }
+
+      # Runs the unit tests, publishes self-contained, and compiles the installer.
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Collect release files
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./tools/prepare-release.ps1 -Tag $env:TAG
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # prepare-release.ps1 already verified the tag equals v<project version>.
+          $version = $env:TAG.TrimStart('v')
+          $flags = @()
+          if ($env:TAG.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:TAG --title "Battery Monitor $version" --generate-notes @flags `
+            "artifacts/release/BatteryMonitor-Setup-$version-x64.exe" `
+            artifacts/release/BatteryMonitor-Setup.exe `
+            artifacts/release/SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'gh release create failed' }

@@ -18,9 +18,12 @@ public partial class MonitorView : UserControl
         (3 * 24 * 60, "3 days"), (7 * 24 * 60, "7 days"), (14 * 24 * 60, "14 days"), (31 * 24 * 60, "31 days"),
     ];
 
+    private static readonly TimeSpan RecentWindow = TimeSpan.FromHours(1);
+
     private readonly App _app = App.Current;
     private readonly List<StatSection> _sections = [];
     private List<Sample> _history = [];
+    private List<Sample> _recent = []; // raw (never downsampled) last hour, for the side-panel averages
     private int _appendedSinceLoad;
     private DateTime _from, _to;
     private bool _attached;
@@ -77,10 +80,16 @@ public partial class MonitorView : UserControl
         int version = ++_loadVersion;
         var to = DateTime.Now;
         var from = to - Range;
-        var data = await QueryAsync(new DateTimeOffset(from).ToUnixTimeMilliseconds(), new DateTimeOffset(to).ToUnixTimeMilliseconds());
+        long toMs = new DateTimeOffset(to).ToUnixTimeMilliseconds();
+        var dataTask = QueryAsync(new DateTimeOffset(from).ToUnixTimeMilliseconds(), toMs);
+        // An hour is at most 3,600 rows even at 1-second polling, so load it raw.
+        var recentTask = QueryAsync(toMs - (long)RecentWindow.TotalMilliseconds, toMs, maxPoints: 10_000);
+        var data = await dataTask;
+        var recent = await recentTask;
         if (version != _loadVersion) return; // a newer load superseded this one
 
         _history = data;
+        _recent = recent;
         _appendedSinceLoad = 0;
         _from = from;
         _to = to;
@@ -88,7 +97,9 @@ public partial class MonitorView : UserControl
         UpdateStatus();
     }
 
-    private Task<List<Sample>> QueryAsync(long fromMs, long toMs)
+    private Task<List<Sample>> QueryAsync(long fromMs, long toMs) => QueryAsync(fromMs, toMs, SizeEstimator.ChartMaxPoints);
+
+    private Task<List<Sample>> QueryAsync(long fromMs, long toMs, int maxPoints)
     {
         var pending = _app.Collector.PendingSnapshot();
         var store = _app.Store;
@@ -96,7 +107,7 @@ public partial class MonitorView : UserControl
         {
             try
             {
-                var stored = store.Query(fromMs, toMs, SizeEstimator.ChartMaxPoints);
+                var stored = store.Query(fromMs, toMs, maxPoints);
                 return HistoryMerger.Merge(stored, pending, fromMs, toMs);
             }
             catch (Exception ex)
@@ -116,11 +127,8 @@ public partial class MonitorView : UserControl
 
             _to = DateTime.Now;
             _from = _to - Range;
-            long cutoff = new DateTimeOffset(_from).ToUnixTimeMilliseconds();
-            int stale = 0;
-            while (stale < _history.Count && _history[stale].TimestampMs < cutoff) stale++;
-            if (stale > 0) _history.RemoveRange(0, stale);
-            _history.Add(sample);
+            TrimAndAppend(_history, new DateTimeOffset(_from).ToUnixTimeMilliseconds(), sample);
+            TrimAndAppend(_recent, sample.TimestampMs - (long)RecentWindow.TotalMilliseconds, sample);
 
             // Live samples are raw; once enough pile up, re-downsample from disk to keep RAM bounded.
             if (++_appendedSinceLoad > SizeEstimator.ChartMaxPoints / 2)
@@ -128,6 +136,14 @@ public partial class MonitorView : UserControl
             else
                 PushToSections(resetView: false);
         });
+    }
+
+    private static void TrimAndAppend(List<Sample> list, long cutoffMs, Sample sample)
+    {
+        int stale = 0;
+        while (stale < list.Count && list[stale].TimestampMs < cutoffMs) stale++;
+        if (stale > 0) list.RemoveRange(0, stale);
+        list.Add(sample);
     }
 
     private void PushToSections(bool resetView)
@@ -142,7 +158,7 @@ public partial class MonitorView : UserControl
                 section.Visibility = hasTemperature ? Visibility.Visible : Visibility.Collapsed;
                 if (!hasTemperature) continue;
             }
-            section.Update(_history, info, gap, _from, _to, resetView);
+            section.Update(_history, _recent, info, gap, _from, _to, resetView);
         }
     }
 
@@ -186,8 +202,8 @@ public partial class MonitorView : UserControl
         if (expanded) keys.Add(section.Definition.Key);
         _app.SaveSettings();
         if (expanded)
-            section.Update(_history, _app.Collector.LatestInfo, HistoryMerger.GapThresholdMs(_app.Settings.PollInterval, _history),
-                _from, _to, resetView: true);
+            section.Update(_history, _recent, _app.Collector.LatestInfo,
+                HistoryMerger.GapThresholdMs(_app.Settings.PollInterval, _history), _from, _to, resetView: true);
     }
 
     private async void OnExport(object sender, RoutedEventArgs e)

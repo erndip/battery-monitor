@@ -29,6 +29,7 @@ public partial class SettingsView : UserControl
         Select(PollBox, settings.PollSeconds);
         Select(RetentionBox, settings.RetentionHours);
         Select(ThemeBox, settings.Theme);
+        Select(ScrollSpeedBox, settings.ScrollSpeed);
         StartupSwitch.IsChecked = StartupManager.IsEnabled;
         MinimizedSwitch.IsChecked = settings.StartMinimized;
 
@@ -165,8 +166,19 @@ public partial class SettingsView : UserControl
         _app.ApplyTheme();
     }
 
+    private void OnScrollSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ScrollSpeedBox.SelectedItem is not ComboBoxItem { Tag: string speed }) return;
+        _app.Settings.ScrollSpeed = speed;
+        _app.SaveSettings();
+        ScrollBehavior.PixelsPerNotch = ScrollBehavior.Speeds[speed];
+    }
+
     private void OnOpenFolder(object sender, RoutedEventArgs e)
     {
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{AppPaths.DataDir}\"") { UseShellExecute = true });
+        // Hand the folder itself to the shell rather than building an explorer.exe command
+        // line, so nothing in the path can be parsed as extra arguments.
+        if (Directory.Exists(AppPaths.DataDir))
+            Process.Start(new ProcessStartInfo(AppPaths.DataDir) { UseShellExecute = true });
     }
 }

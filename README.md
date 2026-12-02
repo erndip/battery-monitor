@@ -2,6 +2,22 @@
 
 A quiet Windows 11 battery logger. It runs in the system tray, records every battery statistic Windows exposes, and opens a Task Manager-style window with live readings and interactive charts of your recent history.
 
+## Download
+
+**[Download the installer (BatteryMonitor-Setup.exe)](https://github.com/erndip/Battery-Monitor/releases/latest/download/BatteryMonitor-Setup.exe)**, or see all versions on the [Releases page](https://github.com/erndip/Battery-Monitor/releases).
+
+1. Run the downloaded file.
+2. Leave **Launch Battery Monitor when I sign in to Windows** ticked if you want it to start by itself.
+3. Finish, and look for the battery icon in the system tray (it may be under the `^` arrow).
+
+The installer isn't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Choose **More info**, then **Run anyway**.
+
+To check your download wasn't corrupted, compare its hash with `SHA256SUMS.txt` from the same release:
+
+```powershell
+(Get-FileHash .\BatteryMonitor-Setup.exe -Algorithm SHA256).Hash
+```
+
 ## Features
 
 - **Background logging from the tray.** Reads the battery driver directly (no PowerShell or WMI process per poll) at a rate you choose, from every second to every 10 minutes.
@@ -14,7 +30,7 @@ A quiet Windows 11 battery logger. It runs in the system tray, records every bat
 
 ## Install
 
-Run `BatteryMonitor-Setup-<version>-x64.exe`. It installs for the current user only (no admin prompt) into `%LOCALAPPDATA%\Programs\Battery Monitor`. Tick **Launch Battery Monitor when I sign in to Windows** to have it start in the tray. You can change that later in Settings, or in Windows' *Startup apps*.
+The installer (see [Download](#download)) installs for the current user only (no admin prompt) into `%LOCALAPPDATA%\Programs\Battery Monitor`. Tick **Launch Battery Monitor when I sign in to Windows** to have it start in the tray. You can change that later in Settings, or in Windows' *Startup apps*.
 
 Requires Windows 10 1809 or later (built for Windows 11) and a device with a battery. The .NET runtime is bundled.
 
@@ -54,6 +70,15 @@ Requirements: .NET 10 SDK, and Inno Setup 6 for the installer (`winget install M
 dotnet test                          # unit tests only
 ```
 
+### Publishing a release
+
+1. Set `<Version>` in `src/BatteryMonitor/BatteryMonitor.csproj` (for example `2.0.1`) and commit.
+2. Tag and push: `git tag v2.0.1 && git push origin v2.0.1`.
+
+The [Release workflow](.github/workflows/release.yml) then runs the tests, builds the installer, and publishes it to the Releases page with a fixed-name copy (`BatteryMonitor-Setup.exe`, which the Download link points to) and `SHA256SUMS.txt`. The tag must match the project version, or the workflow stops before publishing. Tags containing a hyphen, such as `v2.1.0-beta.1`, are published as pre-releases and aren't picked up by the Download link.
+
+To rehearse locally without publishing: `./build.ps1`, then `./tools/prepare-release.ps1 -Tag v2.0.1` (files land in `artifacts\release`).
+
 Developer command-line options:
 
 | Option | Purpose |
@@ -70,6 +95,8 @@ src/BatteryMonitor/Core   battery reader (IOCTL + WMI fallback), SQLite store, c
 src/BatteryMonitor/UI     main window, monitor view, chart sections, settings view
 tests/                    xUnit tests
 installer/                Inno Setup script
+.github/workflows/        release workflow (tag -> installer on GitHub Releases)
 tools/make-icon.ps1       regenerates Assets/app.ico
+tools/prepare-release.ps1 collects release files and checksums
 legacy/                   the original V1 batch script
 ```

@@ -9,7 +9,7 @@
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Product>Battery Monitor</Product>
     <Company>erndip</Company>
     <Copyright>Copyright © 2026 erndip</Copyright>
@@ -35,6 +35,25 @@
     <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
     <PackageReference Include="System.Management" Version="11.0.0" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ScottPlot.WPF depends on OpenTK for its OpenGL control (WpfPlotGL), which we don't use.
+         Excluding the whole OpenTK tree keeps ~11 MB of unused code, including native GLFW and
+         OpenAL, out of the install folder. Exclusions don't flow to transitive packages, so each
+         is listed; keep versions in step with ScottPlot.WPF (see obj/project.assets.json). -->
+    <PackageReference Include="OpenTK" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.GLWpfControl" Version="4.3.3" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Audio.OpenAL" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Compute" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Core" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Graphics" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Input" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.redist.glfw" Version="3.4.0.44" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Windowing.Common" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" Version="4.9.4" ExcludeAssets="all" />
+    <PackageReference Include="OpenTK.Windowing.GraphicsLibraryFramework" Version="4.9.4" ExcludeAssets="all" />
   </ItemGroup>
 
 </Project>
